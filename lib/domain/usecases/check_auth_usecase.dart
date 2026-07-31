@@ -1,3 +1,4 @@
+import '../entities/user_entity.dart';
 import '../repositories/auth_repository.dart';
 
 class CheckAuthUseCase {
@@ -5,7 +6,11 @@ class CheckAuthUseCase {
 
   CheckAuthUseCase(this.repository);
 
-  Future<bool> call() async {
-    return await repository.checkAuthStatus();
+  Future<UserEntity?> call() async {
+    final isAuthenticated = await repository.checkAuthStatus();
+    if (isAuthenticated) {
+      return await repository.getCurrentUser();
+    }
+    return null;
   }
 }

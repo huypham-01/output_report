@@ -8,10 +8,9 @@ class SharedPrefsService {
   static const String _keyToken = 'access_token';
   static const String _keyExpiresAt = 'expires_at';
 
-  Future<void> saveAuthToken(String token, int expiresInSeconds) async {
-    final expiresAt = DateTime.now().add(Duration(seconds: expiresInSeconds)).millisecondsSinceEpoch;
+  Future<void> saveAuthToken(String token, int expiresAtMs) async {
     await _prefs.setString(_keyToken, token);
-    await _prefs.setInt(_keyExpiresAt, expiresAt);
+    await _prefs.setInt(_keyExpiresAt, expiresAtMs);
   }
 
   String? getToken() {

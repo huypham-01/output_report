@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../../auth/providers/login_provider.dart';
 
 /// ============================================================
 /// MODEL: Thông tin người dùng
@@ -29,19 +31,22 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // TODO: Thay bằng dữ liệu thật lấy từ API / state management (Provider, Bloc, Riverpod...)
-  final UserInfo _currentUser = const UserInfo(
-    fullName: 'Nguyễn Văn A',
-    username: 'nguyenvana',
-    employeeCode: 'NV00123',
-  );
-
   @override
   Widget build(BuildContext context) {
+    final userEntity = context.watch<LoginProvider>().user;
+    final currentUser = UserInfo(
+      fullName: userEntity?.name ?? 'Unknown User',
+      username:
+          (userEntity?.username != null && userEntity!.username.isNotEmpty)
+          ? userEntity.username
+          : (userEntity?.id ?? ''),
+      employeeCode: userEntity?.id ?? 'Unknown ID',
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Trang chủ')),
       drawer: HomeDrawer(
-        user: _currentUser,
+        user: currentUser,
         appVersion: '1.0.0', // TODO: lấy động qua package_info_plus nếu muốn
         onLanguageTap: () => _showLanguagePicker(context),
         onLogoutTap: () => _confirmLogout(context),
@@ -78,7 +83,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHomeCard(BuildContext context, {required IconData icon, required String title, required Color color, required VoidCallback onTap}) {
+  Widget _buildHomeCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

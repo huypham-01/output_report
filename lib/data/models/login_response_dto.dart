@@ -16,7 +16,7 @@ class LoginResponseDto {
 
   factory LoginResponseDto.fromJson(Map<String, dynamic> json) {
     return LoginResponseDto(
-      status: json['status'] ?? false,
+      status: json['success'] ?? json['status'] ?? false,
       accessToken: json['data']?['access_token'] ?? '',
       expiresIn: json['data']?['expires_in'] ?? 0,
       message: json['message'],
@@ -25,6 +25,7 @@ class LoginResponseDto {
 
   UserEntity toEntity() {
     String name = 'Unknown User';
+    String username = '';
     String id = '';
 
     try {
@@ -34,17 +35,15 @@ class LoginResponseDto {
         final normalized = base64Url.normalize(payload);
         final resp = utf8.decode(base64Url.decode(normalized));
         final payloadMap = jsonDecode(resp);
-        name = payloadMap['fullname'] ?? payloadMap['username'] ?? 'Unknown User';
+        name =
+            payloadMap['fullname'] ?? payloadMap['username'] ?? 'Unknown User';
+        username = payloadMap['username'] ?? '';
         id = payloadMap['employee_id'] ?? payloadMap['sub'] ?? '';
       }
     } catch (e) {
       // Failed to decode JWT
     }
 
-    return UserEntity(
-      id: id,
-      name: name,
-      token: accessToken,
-    );
+    return UserEntity(id: id, name: name, username: username, token: accessToken);
   }
 }

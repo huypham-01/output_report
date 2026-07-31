@@ -19,7 +19,9 @@ class LoginProvider extends ChangeNotifier {
   UserEntity? get user => _user;
 
   Future<bool> checkAuthStatus() async {
-    return await checkAuthUseCase();
+    _user = await checkAuthUseCase();
+    notifyListeners();
+    return _user != null;
   }
 
   Future<bool> submitLogin(String username, String password, String otp) async {
