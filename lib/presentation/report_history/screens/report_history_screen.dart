@@ -524,13 +524,23 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen>
 }
 
 // ── Group Card ────────────────────────────────────────────────────────────────
-class _GroupCard extends StatelessWidget {
+class _GroupCard extends StatefulWidget {
   final List<ReportHistoryItem> groupItems;
 
   const _GroupCard({required this.groupItems});
 
   @override
+  State<_GroupCard> createState() => _GroupCardState();
+}
+
+class _GroupCardState extends State<_GroupCard>
+    with SingleTickerProviderStateMixin {
+  // default collapsed
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final groupItems = widget.groupItems;
     final first = groupItems.first;
     final totalReported = groupItems.fold<int>(
       0,
@@ -558,74 +568,86 @@ class _GroupCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Card Header ───────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isComplete
-                        ? _AppColors.accentLight
-                        : _AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isComplete
-                        ? Icons.check_circle_outline
-                        : Icons.assignment_outlined,
-                    color: isComplete ? _AppColors.accent : _AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        first.workOrder ?? 'N/A',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                          color: _AppColors.onSurface,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      if (first.demandWk != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          first.demandWk!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: _AppColors.onSurfaceMedium,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _AppColors.background,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '${groupItems.length} lần báo',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _AppColors.onSurfaceMedium,
-                      fontWeight: FontWeight.w500,
+          // ── Card Header (tap to expand/collapse)──────────────────────────
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isComplete
+                          ? _AppColors.accentLight
+                          : _AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      isComplete
+                          ? Icons.check_circle_outline
+                          : Icons.assignment_outlined,
+                      color: isComplete
+                          ? _AppColors.accent
+                          : _AppColors.primary,
+                      size: 20,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          first.workOrder ?? 'N/A',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: _AppColors.onSurface,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        if (first.demandWk != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            first.demandWk!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _AppColors.onSurfaceMedium,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _AppColors.background,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${groupItems.length} lần báo',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _AppColors.onSurfaceMedium,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  // expand/collapse icon
+                  Icon(
+                    _expanded ? Icons.expand_less : Icons.expand_more,
+                    color: _AppColors.onSurfaceMedium,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
           ),
           // ── Progress Section ──────────────────────────────────────────────
@@ -672,8 +694,21 @@ class _GroupCard extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, color: _AppColors.divider),
-          // ── Individual Report Items ────────────────────────────────────────
-          ...groupItems.map((item) => _ReportItemTile(item: item)),
+          // ── Individual Report Items (collapsible) ──────────────────────────
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              children: groupItems
+                  .map((item) => _ReportItemTile(item: item))
+                  .toList(),
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 200),
+            firstCurve: Curves.easeInOut,
+            secondCurve: Curves.easeInOut,
+          ),
         ],
       ),
     );
