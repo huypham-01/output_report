@@ -168,13 +168,12 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Hủy'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx); // đóng dialog
-              // TODO: gọi logic đăng xuất thật (clear token, điều hướng về Login...)
-              // Navigator.of(context).pushAndRemoveUntil(
-              //   MaterialPageRoute(builder: (_) => const LoginScreen()),
-              //   (route) => false,
-              // );
+              await context.read<LoginProvider>().logout();
+              if (context.mounted) {
+                context.go('/login');
+              }
             },
             child: const Text('Đăng xuất', style: TextStyle(color: Colors.red)),
           ),

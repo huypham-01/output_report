@@ -17,8 +17,8 @@ class LoginResponseDto {
   factory LoginResponseDto.fromJson(Map<String, dynamic> json) {
     return LoginResponseDto(
       status: json['success'] ?? json['status'] ?? false,
-      accessToken: json['data']?['access_token'] ?? '',
-      expiresIn: json['data']?['expires_in'] ?? 0,
+      accessToken: json['accessToken'] ?? json['data']?['access_token'] ?? '',
+      expiresIn: json['expires_in'] ?? json['data']?['expires_in'] ?? 0,
       message: json['message'],
     );
   }

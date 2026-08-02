@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import '../../../domain/entities/user_entity.dart';
 import '../../../domain/usecases/login_usecase.dart';
 import '../../../domain/usecases/check_auth_usecase.dart';
+import '../../../domain/usecases/logout_usecase.dart';
 
 class LoginProvider extends ChangeNotifier {
   final LoginUseCase loginUseCase;
   final CheckAuthUseCase checkAuthUseCase;
+  final LogoutUseCase logoutUseCase;
 
-  LoginProvider(this.loginUseCase, this.checkAuthUseCase);
+  LoginProvider(this.loginUseCase, this.checkAuthUseCase, this.logoutUseCase);
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -39,6 +41,20 @@ class LoginProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return false; // Login failed
+    }
+  }
+  Future<void> logout() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await logoutUseCase();
+      _user = null;
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 }

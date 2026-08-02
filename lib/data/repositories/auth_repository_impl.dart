@@ -19,7 +19,7 @@ class AuthRepositoryImpl implements AuthRepository {
         throw ServerFailure(responseDto.message ?? 'Login failed: invalid credentials');
       }
 
-      int expiresAtMs = DateTime.now().add(Duration(seconds: responseDto.expiresIn)).millisecondsSinceEpoch;
+      int expiresAtMs = 0;
       try {
         final parts = responseDto.accessToken.split('.');
         if (parts.length == 3) {
