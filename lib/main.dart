@@ -43,7 +43,7 @@ void main() async {
   // Setup Dio
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'http://192.168.110.2/web_develop/report/backend/',
+      baseUrl: 'https://192.168.110.2/web_develop/report/backend/',
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
     ),
@@ -51,22 +51,18 @@ void main() async {
 
   // Allow connecting to development server with self-signed/invalid certs in debug builds only
   void _setupDioAcceptBadCerts(Dio dio) {
-    // Do NOT enable in release builds
-    if (kReleaseMode) return;
-
     try {
       (dio.httpClientAdapter as DefaultHttpClientAdapter).onHttpClientCreate =
           (HttpClient client) {
-        client.badCertificateCallback =
-            (X509Certificate cert, String host, int port) {
-          // Only accept the dev IP to reduce risk
-          if (host == '192.168.110.2') return true;
-          return false;
-        };
-        return client;
-      };
+            client.badCertificateCallback =
+                (X509Certificate cert, String host, int port) {
+                  // Chỉ bỏ qua kiểm tra SSL cho đúng server nội bộ
+                  return host == '192.168.110.2';
+                };
+            return client;
+          };
     } catch (e) {
-      // If the adapter is not the expected type, ignore — Dio may use a different adapter on some platforms
+      debugPrint('SSL setup error: $e');
     }
   }
 
@@ -103,7 +99,8 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => LoginProvider(loginUseCase, checkAuthUseCase, logoutUseCase),
+          create: (_) =>
+              LoginProvider(loginUseCase, checkAuthUseCase, logoutUseCase),
         ),
         ChangeNotifierProvider(
           create: (_) => WorkOrderProvider(getWorkOrdersUseCase),

@@ -356,7 +356,7 @@ class HomeDrawer extends StatelessWidget {
         border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
       ),
       child: Text(
-        'Phiên bản $appVersion',
+        'Phiên bản 1.0.1',
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: Colors.grey),
       ),
