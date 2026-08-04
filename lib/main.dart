@@ -43,7 +43,7 @@ void main() async {
   // Setup Dio
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://192.168.110.2/web_develop/report/backend/',
+      baseUrl: 'http://192.168.110.7/fg_report/backend/',
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
     ),
