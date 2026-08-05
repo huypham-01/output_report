@@ -1079,17 +1079,30 @@ class _OtpDialogState extends State<_OtpDialog>
   }
 
   Future<void> _openOtpApp() async {
+    // Use a custom URL scheme to ask the OTP app to generate an OTP.
+    // Both Android and iOS should handle a scheme like: myotpapp://generate
     final Uri uri = Uri(scheme: 'myotpapp', host: 'generate');
 
     try {
+      // Check first whether the device can open the URL. On iOS this requires
+      // the scheme to be listed in Info.plist under LSApplicationQueriesSchemes.
+      final bool canOpen = await canLaunchUrl(uri);
+      if (!canOpen) {
+        // App not installed or scheme not available — show an error to user.
+        if (mounted) _showOpenOtpError();
+        return;
+      }
+
       final bool launched = await launchUrl(
         uri,
-        mode: LaunchMode.externalNonBrowserApplication,
+        mode: LaunchMode.externalApplication,
       );
+
       if (!launched && mounted) {
         _showOpenOtpError();
       }
-    } catch (_) {
+    } catch (e) {
+      // If anything goes wrong, show a friendly error message.
       if (mounted) {
         _showOpenOtpError();
       }
