@@ -68,6 +68,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+  <key>LSApplicationQueriesSchemes</key>
+  <array>
+    <string>myotpapp</string>
+  </array>
   <key>NSAppTransportSecurity</key>
   <dict>
     <!-- For development only: allow connections to local dev servers with self-signed or otherwise untrusted certificates.
