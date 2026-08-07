@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/number_formatter.dart';
 import '../../../domain/entities/work_order_entity.dart';
 import '../providers/work_order_provider.dart';
 import '../providers/production_report_provider.dart';
@@ -61,6 +62,14 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
   @override
   void initState() {
     super.initState();
+
+    // Đảm bảo state được làm sạch mỗi khi vào lại màn hình này
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<ProductionReportProvider>().resetBarcodeState();
+      }
+    });
+
     quantityCtrl.addListener(_updatePcsValue);
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 400),
@@ -98,11 +107,22 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
   }
 
   Future<void> _openScanner() async {
+    if (selectedWorkOrder == null) {
+      _showErrorSnackBar('Vui lòng chọn Công đơn trước khi quét mã vạch.');
+      return;
+    }
+
     final result = await Navigator.of(
       context,
     ).push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
     if (result != null && result.isNotEmpty) {
       barcodeCtrl.text = result;
+      if (mounted) {
+        context.read<ProductionReportProvider>().checkBarcode(
+          selectedWorkOrder?.id,
+          result,
+        );
+      }
     }
   }
 
@@ -114,6 +134,7 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
         if (provider.submitError != null && provider.submitError!.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _showErrorSnackBar(provider.submitError!);
+            provider.clearError();
           });
         }
 
@@ -209,7 +230,7 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
           label: 'Ngày sản xuất',
           value: dateStr,
           icon: Icons.calendar_today_outlined,
-          onTap: () {},
+          onTap: _showDatePicker,
         ),
         _SelectableRow(
           label: 'Ca làm việc',
@@ -334,6 +355,20 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
     if (shift != null) setState(() => selectedShift = shift);
   }
 
+  void _showDatePicker() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: selectedDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate != null) {
+      setState(() {
+        selectedDate = pickedDate;
+      });
+    }
+  }
+
   // ── Input Card ─────────────────────────────────────────────────────────────
   Widget _buildInputCard() {
     return _SectionCard(
@@ -350,7 +385,96 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
           hint: 'Nhấn icon để quét mã vạch',
           suffix: _ScanButton(onTap: _openScanner),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _FieldLabel(label: 'Mã hàng'),
+        const SizedBox(height: 6),
+        Consumer<ProductionReportProvider>(
+          builder: (context, provider, child) {
+            if (provider.isCheckingBarcode) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: _AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _AppColors.divider),
+                ),
+                child: const Row(
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _AppColors.primary,
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    Text(
+                      'Đang kiểm tra mã vạch...',
+                      style: TextStyle(
+                        color: _AppColors.onSurfaceMedium,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (!provider.isBarcodeValid || provider.pcnOptions.isEmpty) {
+              return _StyledTextField(
+                controller: TextEditingController(),
+                readOnly: true,
+                hint: 'Kết quả sau khi quét mã vạch',
+              );
+            }
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: _AppColors.background,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _AppColors.divider),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: provider.selectedPcn,
+                  hint: const Text(
+                    'Chọn mã hàng',
+                    style: TextStyle(
+                      color: _AppColors.onSurfaceMedium,
+                      fontSize: 13,
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.arrow_drop_down,
+                    color: _AppColors.onSurfaceMedium,
+                  ),
+                  items: provider.pcnOptions.map((String value) {
+                    return DropdownMenuItem<String>(
+                      value: value,
+                      child: Text(
+                        value,
+                        style: const TextStyle(
+                          color: _AppColors.onSurface,
+                          fontSize: 14,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (newValue) {
+                    provider.setSelectedPcn(newValue);
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
 
         // Quantity row
         Row(
@@ -401,9 +525,10 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
             title: 'CTN (Thùng)',
             icon: Icons.inventory_2_outlined,
             iconColor: const Color(0xFF0288D1),
-            orderQty: orderQuantityCtnCtrl.text,
-            completed: completedCtnCtrl.text,
-            balance: blanceCtnCtrl.text,
+            // orderQty: orderQuantityCtnCtrl.text,
+            orderQty: NumberFormatter.format(orderQuantityCtnCtrl.text),
+            completed: NumberFormatter.format(completedCtnCtrl.text),
+            balance: NumberFormatter.format(blanceCtnCtrl.text),
           ),
         ),
         const SizedBox(width: 5),
@@ -412,9 +537,9 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
             title: 'PCS (Cây)',
             icon: Icons.layers_outlined,
             iconColor: const Color(0xFF00897B),
-            orderQty: orderQuantityPcsCtrl.text,
-            completed: completedPcsCtrl.text,
-            balance: blancePcsCtrl.text,
+            orderQty: NumberFormatter.format(orderQuantityPcsCtrl.text),
+            completed: NumberFormatter.format(completedPcsCtrl.text),
+            balance: NumberFormatter.format(blancePcsCtrl.text),
           ),
         ),
       ],
@@ -485,6 +610,7 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
     // Step 1: Validate
     final validationError = provider.validateBeforeOtp(
       workOrderId: selectedWorkOrder?.id,
+      workOrderPcn: selectedWorkOrder?.pcn,
       shift: selectedShift,
       cartonBarcode: barcodeCtrl.text.trim(),
       reportedQuantityText: quantityCtrl.text.trim(),
@@ -500,11 +626,18 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
     if (otp == null) return; // User cancelled
 
     // Step 3: Submit
+    final dateStr = (selectedDate ?? DateTime.now())
+        .toIso8601String()
+        .split('T')
+        .first;
+
     final success = await provider.submitReport(
       workOrderId: selectedWorkOrder?.id,
+      workOrderPcn: selectedWorkOrder?.pcn,
       shift: selectedShift,
       cartonBarcode: barcodeCtrl.text.trim(),
       reportedQuantityText: quantityCtrl.text.trim(),
+      reportDate: dateStr,
       otp: otp,
       notes: notesCtrl.text.trim(),
     );
@@ -512,19 +645,28 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
     if (success && mounted) {
       // Show success message
       _showSuccessSnackBar('Báo cáo sản lượng thành công!');
-      // Reset form fields (optional since we're navigating back)
+      // Reset form fields
       _resetForm();
-      // Navigate back to the previous screen. Passing `true` as the result in case
-      // the caller wants to refresh or handle the success.
+      // Navigate back
       Navigator.of(context).pop(true);
     }
   }
 
   void _resetForm() {
-    barcodeCtrl.clear();
-    quantityCtrl.clear();
-    notesCtrl.clear();
-    pcsCtrl.clear();
+    setState(() {
+      selectedWorkOrder = null;
+      barcodeCtrl.clear();
+      quantityCtrl.clear();
+      notesCtrl.clear();
+      pcsCtrl.clear();
+      orderQuantityCtnCtrl.clear();
+      completedCtnCtrl.clear();
+      blanceCtnCtrl.clear();
+      orderQuantityPcsCtrl.clear();
+      completedPcsCtrl.clear();
+      blancePcsCtrl.clear();
+    });
+    context.read<ProductionReportProvider>().resetBarcodeState();
   }
 
   // ── OTP Dialog ─────────────────────────────────────────────────────────────
@@ -558,8 +700,9 @@ class _ProductionReportScreenState extends State<ProductionReportScreen>
             blancePcsCtrl.text = wo.balancePcs.toString();
           });
           _updatePcsValue();
+          context.read<ProductionReportProvider>().resetBarcodeState();
+          barcodeCtrl.clear();
         },
-
       ),
     );
   }
@@ -1393,314 +1536,328 @@ class _WorkOrderBottomSheetState extends State<_WorkOrderBottomSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
-            children: [
-              // Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: 12, bottom: 14),
+        children: [
+          // Handle
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 12, bottom: 14),
+              decoration: BoxDecoration(
+                color: _AppColors.divider,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
+                    color: _AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.list_alt_outlined,
+                    color: _AppColors.primary,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Chọn công đơn',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _AppColors.onSurface,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.close,
+                    color: _AppColors.onSurfaceMedium,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+          ),
+
+          // Search Box
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: TextField(
+              controller: _searchCtrl,
+              style: const TextStyle(fontSize: 14, color: _AppColors.onSurface),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: _AppColors.background,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                hintText: 'Tìm kiếm công đơn...',
+                hintStyle: const TextStyle(
+                  color: _AppColors.onSurfaceLight,
+                  fontSize: 13.5,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: _AppColors.onSurfaceMedium,
+                  size: 20,
+                ),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchCtrl,
+                  builder: (ctx, val, child) => val.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(
+                            Icons.clear,
+                            size: 18,
+                            color: _AppColors.onSurfaceMedium,
+                          ),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            context.read<WorkOrderProvider>().loadWorkOrders();
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: _AppColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          const Divider(height: 1, color: _AppColors.divider),
+
+          // List
+          Expanded(
+            child: Consumer<WorkOrderProvider>(
+              builder: (context, provider, _) {
+                if (provider.isLoading) {
+                  return const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: _AppColors.primary,
+                          ),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Đang tải danh sách công đơn...',
+                          style: TextStyle(
+                            color: _AppColors.onSurfaceMedium,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (provider.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: _AppColors.danger.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.wifi_off_rounded,
+                              color: _AppColors.danger,
+                              size: 32,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            provider.errorMessage ?? 'Đã xảy ra lỗi',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: _AppColors.onSurfaceMedium,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: () => context
+                                .read<WorkOrderProvider>()
+                                .loadWorkOrders(),
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Thử lại'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                if (provider.workOrders.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _searchCtrl.text.isNotEmpty
+                              ? Icons.search_off_rounded
+                              : Icons.inbox_outlined,
+                          color: _AppColors.onSurfaceLight,
+                          size: 48,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _searchCtrl.text.isNotEmpty
+                              ? 'Không tìm thấy kết quả'
+                              : 'Không có công đơn nào',
+                          style: const TextStyle(
+                            color: _AppColors.onSurfaceMedium,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  itemCount: provider.workOrders.length,
+                  separatorBuilder: (ctx, idx) => const Divider(
+                    height: 1,
                     color: _AppColors.divider,
-                    borderRadius: BorderRadius.circular(2),
+                    indent: 16,
+                    endIndent: 16,
                   ),
-                ),
-              ),
-
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: _AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.list_alt_outlined,
-                        color: _AppColors.primary,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Chọn công đơn',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: _AppColors.onSurface,
+                  itemBuilder: (context, index) {
+                    final wo = provider.workOrders[index];
+                    final isSelected = widget.selectedWorkOrder?.id == wo.id;
+                    return InkWell(
+                      onTap: () {
+                        widget.onSelected(wo);
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        color: isSelected
+                            ? _AppColors.primaryLight.withValues(alpha: 0.5)
+                            : Colors.transparent,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        color: _AppColors.onSurfaceMedium,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Search Box
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: TextField(
-                  controller: _searchCtrl,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: _AppColors.onSurface,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    filled: true,
-                    fillColor: _AppColors.background,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
-                    ),
-                    hintText: 'Tìm kiếm công đơn...',
-                    hintStyle: const TextStyle(
-                      color: _AppColors.onSurfaceLight,
-                      fontSize: 13.5,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: _AppColors.onSurfaceMedium,
-                      size: 20,
-                    ),
-                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _searchCtrl,
-                      builder: (ctx, val, child) => val.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.clear,
-                                size: 18,
-                                color: _AppColors.onSurfaceMedium,
-                              ),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                context
-                                    .read<WorkOrderProvider>()
-                                    .loadWorkOrders();
-                              },
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: _AppColors.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              const Divider(height: 1, color: _AppColors.divider),
-
-              // List
-              Expanded(
-                child: Consumer<WorkOrderProvider>(
-                  builder: (context, provider, _) {
-                    if (provider.isLoading) {
-                      return const Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        child: Row(
                           children: [
-                            SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: _AppColors.primary,
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? _AppColors.primary
+                                    : _AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Đang tải danh sách công đơn...',
-                              style: TextStyle(
-                                color: _AppColors.onSurfaceMedium,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-
-                    if (provider.hasError) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: _AppColors.danger.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.wifi_off_rounded,
-                                  color: _AppColors.danger,
-                                  size: 32,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                provider.errorMessage ?? 'Đã xảy ra lỗi',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: _AppColors.onSurfaceMedium,
+                              alignment: Alignment.center,
+                              child: Text(
+                                wo.priority.toString(),
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : _AppColors.primary,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                 ),
                               ),
-                              const SizedBox(height: 16),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                onPressed: () => context
-                                    .read<WorkOrderProvider>()
-                                    .loadWorkOrders(),
-                                icon: const Icon(Icons.refresh, size: 18),
-                                label: const Text('Thử lại'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (provider.workOrders.isEmpty) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              _searchCtrl.text.isNotEmpty
-                                  ? Icons.search_off_rounded
-                                  : Icons.inbox_outlined,
-                              color: _AppColors.onSurfaceLight,
-                              size: 48,
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _searchCtrl.text.isNotEmpty
-                                  ? 'Không tìm thấy kết quả'
-                                  : 'Không có công đơn nào',
-                              style: const TextStyle(
-                                color: _AppColors.onSurfaceMedium,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-
-                    return ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      itemCount: provider.workOrders.length,
-                      separatorBuilder: (ctx, idx) => const Divider(
-                        height: 1,
-                        color: _AppColors.divider,
-                        indent: 16,
-                        endIndent: 16,
-                      ),
-                      itemBuilder: (context, index) {
-                        final wo = provider.workOrders[index];
-                        final isSelected = widget.selectedWorkOrder?.id == wo.id;
-                        return InkWell(
-                          onTap: () {
-                            widget.onSelected(wo);
-                            Navigator.pop(context);
-                          },
-                          child: Container(
-                            color: isSelected ? _AppColors.primaryLight.withValues(alpha: 0.5) : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: isSelected ? _AppColors.primary : _AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    wo.priority.toString(),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    wo.title,
                                     style: TextStyle(
-                                      color: isSelected ? Colors.white : _AppColors.primary,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w700,
+                                      fontSize: 14,
+                                      color: isSelected
+                                          ? _AppColors.primary
+                                          : _AppColors.onSurface,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        wo.title,
-                                        style: TextStyle(
-                                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                                          fontSize: 14,
-                                          color: isSelected ? _AppColors.primary : _AppColors.onSurface,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        wo.materialDescription,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          color: isSelected ? _AppColors.primary.withValues(alpha: 0.8) : _AppColors.onSurfaceMedium,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    wo.materialDescription,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isSelected
+                                          ? _AppColors.primary.withValues(
+                                              alpha: 0.8,
+                                            )
+                                          : _AppColors.onSurfaceMedium,
+                                    ),
                                   ),
-                                ),
-                                if (isSelected)
-                                  const Icon(Icons.check_circle, color: _AppColors.primary, size: 20),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                            if (isSelected)
+                              const Icon(
+                                Icons.check_circle,
+                                color: _AppColors.primary,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
                     );
                   },
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
+        ],
+      ),
     );
   }
 }

@@ -1,8 +1,10 @@
 import '../../core/network/api_client.dart';
 import '../models/production_report_request_dto.dart';
 import '../models/report_history_dto.dart';
-
+import '../models/check_barcode_response_dto.dart';
 abstract class ReportRemoteDatasource {
+  Future<CheckBarcodeResponseDto> checkBarcode(
+      String workOrderId, String cartonBarcode);
   Future<bool> submitReport(ProductionReportRequestDto request);
   Future<List<ReportHistoryItem>> getReportHistory({
     int page = 1, 
@@ -18,6 +20,15 @@ class ReportRemoteDatasourceImpl implements ReportRemoteDatasource {
   final ApiClient apiClient;
 
   ReportRemoteDatasourceImpl(this.apiClient);
+
+  @override
+  Future<CheckBarcodeResponseDto> checkBarcode(
+      String workOrderId, String cartonBarcode) async {
+    final response = await apiClient.post(
+      '?c=Report&m=checkBarcode&work_order_id=$workOrderId&carton_barcode=$cartonBarcode',
+    );
+    return CheckBarcodeResponseDto.fromJson(response);
+  }
 
   @override
   Future<bool> submitReport(ProductionReportRequestDto request) async {

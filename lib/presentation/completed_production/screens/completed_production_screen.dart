@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/number_formatter.dart';
 import '../../../domain/entities/work_order_entity.dart';
 import '../../production_report/providers/work_order_provider.dart';
 
@@ -307,25 +308,25 @@ class _WorkOrderCard extends StatelessWidget {
                 _StatChip(
                   icon: Icons.inventory_2_outlined,
                   label: 'Đặt hàng',
-                  value: '${wo.orderQuantityCtn}',
+                  value: NumberFormatter.format(wo.orderQuantityCtn.toString()),
                   color: _AppColors.primary,
                 ),
                 const SizedBox(width: 8),
                 _StatChip(
                   icon: Icons.check_rounded,
                   label: 'Hoàn thành',
-                  value: '${wo.completedCtn}',
+                  value: NumberFormatter.format(wo.completedCtn.toString()),
                   color: _AppColors.accent,
                 ),
                 const SizedBox(width: 8),
                 _StatChip(
-                  icon: Icons.balance_outlined,
-                  label: 'Còn lại',
-                  value: '${wo.balanceCtn}',
-                  color: wo.balanceCtn > 0
-                      ? _AppColors.onSurfaceMedium
-                      : _AppColors.accent,
+                  icon: Icons.check_rounded,
+                  label: 'Cây',
+                  value: NumberFormatter.format(wo.completedPcs.toString()),
+                  color: _AppColors.accent,
                 ),
+                const SizedBox(width: 8),
+
                 if (wo.completedDate != null) ...[
                   const Spacer(),
                   Row(

@@ -22,13 +22,22 @@ import 'domain/usecases/get_work_orders_usecase.dart';
 import 'presentation/auth/providers/login_provider.dart';
 import 'presentation/auth/screens/login_screen.dart';
 import 'presentation/auth/screens/splash_screen.dart';
+import 'presentation/breakdown_report/screens/breakdown_report_screen.dart';
 import 'presentation/production_report/providers/work_order_provider.dart';
 import 'presentation/production_report/providers/production_report_provider.dart';
 import 'presentation/production_report/screens/production_report_screen.dart';
 import 'data/datasources/report_remote_datasource.dart';
+import 'data/datasources/equipment_remote_datasource.dart';
+import 'data/datasources/incident_remote_datasource.dart';
+import 'data/repositories/equipment_repository_impl.dart';
+import 'data/repositories/incident_repository_impl.dart';
 import 'data/repositories/report_repository_impl.dart';
 import 'domain/usecases/submit_report_usecase.dart';
 import 'domain/usecases/get_report_history_usecase.dart';
+import 'domain/usecases/check_barcode_usecase.dart';
+import 'domain/usecases/get_equipment_info_usecase.dart';
+import 'domain/usecases/report_incident_usecase.dart';
+import 'presentation/breakdown_report/providers/breakdown_report_provider.dart';
 import 'presentation/report_history/providers/report_history_provider.dart';
 import 'presentation/report_history/screens/report_history_screen.dart';
 import 'presentation/completed_production/screens/completed_production_screen.dart';
@@ -48,6 +57,13 @@ void main() async {
       receiveTimeout: const Duration(seconds: 15),
     ),
   );
+  // final dio = Dio(
+  //   BaseOptions(
+  //     baseUrl: 'http://192.168.110.2/web_develop/fg_report/backend/',
+  //     connectTimeout: const Duration(seconds: 15),
+  //     receiveTimeout: const Duration(seconds: 15),
+  //   ),
+  // );
 
   // Allow connecting to development server with self-signed/invalid certs in debug builds only
   void _setupDioAcceptBadCerts(Dio dio) {
@@ -93,7 +109,16 @@ void main() async {
   final reportDatasource = ReportRemoteDatasourceImpl(apiClient);
   final reportRepository = ReportRepositoryImpl(reportDatasource);
   final submitReportUseCase = SubmitReportUseCase(reportRepository);
+  final checkBarcodeUseCase = CheckBarcodeUseCase(reportRepository);
   final getReportHistoryUseCase = GetReportHistoryUseCase(reportRepository);
+
+  // Setup Breakdown Report Dependencies
+  final equipmentDatasource = EquipmentRemoteDatasourceImpl(apiClient);
+  final equipmentRepository = EquipmentRepositoryImpl(equipmentDatasource);
+  final getEquipmentInfoUseCase = GetEquipmentInfoUseCase(equipmentRepository);
+  final incidentDatasource = IncidentRemoteDatasourceImpl(apiClient);
+  final incidentRepository = IncidentRepositoryImpl(incidentDatasource);
+  final reportIncidentUseCase = ReportIncidentUseCase(incidentRepository);
 
   runApp(
     MultiProvider(
@@ -106,10 +131,17 @@ void main() async {
           create: (_) => WorkOrderProvider(getWorkOrdersUseCase),
         ),
         ChangeNotifierProvider(
-          create: (_) => ProductionReportProvider(submitReportUseCase),
+          create: (_) => ProductionReportProvider(
+              submitReportUseCase, checkBarcodeUseCase),
         ),
         ChangeNotifierProvider(
           create: (_) => ReportHistoryProvider(getReportHistoryUseCase),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BreakdownReportProvider(
+            getEquipmentInfoUseCase: getEquipmentInfoUseCase,
+            reportIncidentUseCase: reportIncidentUseCase,
+          ),
         ),
       ],
       child: const MyApp(),
@@ -134,6 +166,12 @@ final _router = GoRouter(
     GoRoute(
       path: '/completed-production',
       builder: (context, state) => const CompletedProductionScreen(),
+    ),
+    GoRoute(
+      path: '/brreakdown-report',
+      builder: (context, state) => BreakdownReportScreen(
+        initialMachineId: state.extra as String?,
+      ),
     ),
   ],
 );

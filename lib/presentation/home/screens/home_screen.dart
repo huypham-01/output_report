@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../auth/providers/login_provider.dart';
+import '../../scanner/screens/scanner_screen.dart';
 
 /// ============================================================
 /// MODEL: Thông tin người dùng
@@ -47,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(title: const Text('Trang chủ')),
       drawer: HomeDrawer(
         user: currentUser,
-        appVersion: '1.0.0', // TODO: lấy động qua package_info_plus nếu muốn
+        appVersion: '1.0.0 (1)',
         onLanguageTap: () => _showLanguagePicker(context),
         onLogoutTap: () => _confirmLogout(context),
       ),
@@ -66,21 +67,24 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           _buildHomeCard(
             context,
-            icon: Icons.history,
-            title: 'Lịch sử báo cáo',
-            color: Colors.orange,
-            onTap: () => context.push('/report-history'),
-          ),
-          _buildHomeCard(
-            context,
-            icon: Icons.check_circle_outline,
-            title: 'DS đã hoàn thành',
-            color: Colors.green,
-            onTap: () => context.push('/completed-production'),
+            icon: Icons.report,
+            title: 'Báo lỗi sự cố máy',
+            color: Colors.redAccent,
+            onTap: () => _openBreakdownScanner(context),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openBreakdownScanner(BuildContext context) async {
+    final result = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
+
+    if (!context.mounted || result == null || result.isEmpty) return;
+
+    context.push('/brreakdown-report', extra: result);
   }
 
   Widget _buildHomeCard(
@@ -222,43 +226,41 @@ class HomeDrawer extends StatelessWidget {
                     },
                   ),
                   _buildMenuItem(
-                    icon: Icons.person_outline,
-                    label: 'Thông tin cá nhân',
+                    icon: Icons.history,
+                    label: 'Lịch sử báo cáo',
                     onTap: () {
-                      Navigator.pop(context);
-                      // TODO: điều hướng đến màn hình hồ sơ
+                      context.push('/report-history');
                     },
                   ),
                   _buildMenuItem(
-                    icon: Icons.settings_outlined,
-                    label: 'Cài đặt',
+                    icon: Icons.check_circle_outline,
+                    label: 'Danh sách đã hoàn thành',
                     onTap: () {
-                      Navigator.pop(context);
-                      // TODO: điều hướng đến màn hình cài đặt
+                      context.push('/completed-production');
                     },
                   ),
-                  _buildMenuItem(
-                    icon: Icons.notifications_outlined,
-                    label: 'Thông báo',
-                    onTap: () {
-                      Navigator.pop(context);
-                      // TODO: điều hướng đến màn hình thông báo
-                    },
-                  ),
-                  const Divider(),
-                  _buildMenuItem(
-                    icon: Icons.language_outlined,
-                    label: 'Ngôn ngữ',
-                    onTap: onLanguageTap,
-                  ),
-                  _buildMenuItem(
-                    icon: Icons.help_outline,
-                    label: 'Trợ giúp',
-                    onTap: () {
-                      Navigator.pop(context);
-                      // TODO: điều hướng đến màn hình trợ giúp
-                    },
-                  ),
+                  // _buildMenuItem(
+                  //   icon: Icons.notifications_outlined,
+                  //   label: 'Thông báo',
+                  //   onTap: () {
+                  //     Navigator.pop(context);
+                  //     // TODO: điều hướng đến màn hình thông báo
+                  //   },
+                  // ),
+                  // const Divider(),
+                  // _buildMenuItem(
+                  //   icon: Icons.language_outlined,
+                  //   label: 'Ngôn ngữ',
+                  //   onTap: onLanguageTap,
+                  // ),
+                  // _buildMenuItem(
+                  //   icon: Icons.help_outline,
+                  //   label: 'Trợ giúp',
+                  //   onTap: () {
+                  //     Navigator.pop(context);
+                  //     // TODO: điều hướng đến màn hình trợ giúp
+                  //   },
+                  // ),
                   const Divider(),
                   _buildMenuItem(
                     icon: Icons.logout,

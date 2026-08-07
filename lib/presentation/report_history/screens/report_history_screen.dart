@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/number_formatter.dart';
 import '../../../data/models/report_history_dto.dart';
 import '../providers/report_history_provider.dart';
 
@@ -667,7 +668,7 @@ class _GroupCardState extends State<_GroupCard>
                       ),
                     ),
                     Text(
-                      '$totalReported / $orderQty thùng',
+                      '${NumberFormatter.format(totalReported.toString())} / ${NumberFormatter.format(orderQty.toString())} thùng',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -793,7 +794,7 @@ class _ReportItemTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${item.reportedQuantity ?? 0}',
+                NumberFormatter.format(item.reportedQuantity.toString()),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -801,7 +802,7 @@ class _ReportItemTile extends StatelessWidget {
                 ),
               ),
               Text(
-                item.reportedUnit ?? 'thùng',
+                'thùng',
                 style: const TextStyle(
                   fontSize: 11,
                   color: _AppColors.onSurfaceLight,

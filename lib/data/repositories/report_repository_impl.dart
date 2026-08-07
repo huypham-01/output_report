@@ -5,11 +5,30 @@ import '../../domain/repositories/report_repository.dart';
 import '../datasources/report_remote_datasource.dart';
 import '../models/production_report_request_dto.dart';
 import '../models/report_history_dto.dart';
+import '../models/check_barcode_response_dto.dart';
 
 class ReportRepositoryImpl implements ReportRepository {
   final ReportRemoteDatasource remoteDatasource;
 
   ReportRepositoryImpl(this.remoteDatasource);
+
+  @override
+  Future<Result<CheckBarcodeResponseDto>> checkBarcode(
+      String workOrderId, String cartonBarcode) async {
+    try {
+      final response =
+          await remoteDatasource.checkBarcode(workOrderId, cartonBarcode);
+      return Success(response);
+    } on UnauthorizedException catch (e) {
+      return Failure(UnauthorizedFailure(e.message).message);
+    } on NetworkException catch (e) {
+      return Failure(NetworkFailure(e.message).message);
+    } on ServerException catch (e) {
+      return Failure(ServerFailure(e.message).message);
+    } catch (e) {
+      return Failure(ServerFailure(e.toString()).message);
+    }
+  }
 
   @override
   Future<Result<bool>> submitReport(ProductionReportRequestDto request) async {
