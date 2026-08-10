@@ -1227,18 +1227,9 @@ class _OtpDialogState extends State<_OtpDialog>
     final Uri uri = Uri(scheme: 'myotpapp', host: 'generate');
 
     try {
-      // Check first whether the device can open the URL. On iOS this requires
-      // the scheme to be listed in Info.plist under LSApplicationQueriesSchemes.
-      final bool canOpen = await canLaunchUrl(uri);
-      if (!canOpen) {
-        // App not installed or scheme not available — show an error to user.
-        if (mounted) _showOpenOtpError();
-        return;
-      }
-
       final bool launched = await launchUrl(
         uri,
-        mode: LaunchMode.externalApplication,
+        mode: LaunchMode.externalNonBrowserApplication,
       );
 
       if (!launched && mounted) {
