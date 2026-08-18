@@ -49,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(title: const Text('Trang chủ')),
       drawer: HomeDrawer(
         user: currentUser,
-        appVersion: '1.0.0 (1)',
+        appVersion: '1.0.0 (2)',
         onLanguageTap: () => _showLanguagePicker(context),
         onLogoutTap: () => _confirmLogout(context),
       ),
@@ -359,7 +359,7 @@ class HomeDrawer extends StatelessWidget {
         border: Border(top: BorderSide(color: Color(0xFFE0E0E0))),
       ),
       child: Text(
-        'Phiên bản 1.0.1',
+        'Phiên bản 1.0.1 (1)',
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 12, color: Colors.grey),
       ),

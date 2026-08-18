@@ -73,7 +73,7 @@ void main() async {
             client.badCertificateCallback =
                 (X509Certificate cert, String host, int port) {
                   // Chỉ bỏ qua kiểm tra SSL cho đúng server nội bộ
-                  return host == '192.168.110.2';
+                  return host == '192.168.110.7';
                 };
             return client;
           };
@@ -132,7 +132,9 @@ void main() async {
         ),
         ChangeNotifierProvider(
           create: (_) => ProductionReportProvider(
-              submitReportUseCase, checkBarcodeUseCase),
+            submitReportUseCase,
+            checkBarcodeUseCase,
+          ),
         ),
         ChangeNotifierProvider(
           create: (_) => ReportHistoryProvider(getReportHistoryUseCase),
@@ -169,9 +171,8 @@ final _router = GoRouter(
     ),
     GoRoute(
       path: '/brreakdown-report',
-      builder: (context, state) => BreakdownReportScreen(
-        initialMachineId: state.extra as String?,
-      ),
+      builder: (context, state) =>
+          BreakdownReportScreen(initialMachineId: state.extra as String?),
     ),
   ],
 );

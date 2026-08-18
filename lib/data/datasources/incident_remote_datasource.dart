@@ -13,7 +13,7 @@ class IncidentRemoteDatasourceImpl implements IncidentRemoteDatasource {
   @override
   Future<void> reportIncident(String equipmentUuid) async {
     final response = await apiClient.post(
-      'http://192.168.110.2/web_develop/cmms/cip3/index.php',
+      'http://192.168.110.7/cmms/cip3/index.php',
       queryParameters: {'c': 'BreakdownController', 'm': 'report'},
       data: {'equipment_uuid': equipmentUuid},
     );

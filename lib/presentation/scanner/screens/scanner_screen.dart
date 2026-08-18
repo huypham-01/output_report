@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/utils/barcode_utils.dart';
+
 /// Màn hình quét mã vạch / QR code.
 /// Trả về chuỗi kết quả quét qua [Navigator.pop] khi quét thành công.
 class ScannerScreen extends StatefulWidget {
@@ -26,10 +28,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
   void _onDetect(BarcodeCapture capture) {
     if (_hasScanned) return;
     final barcode = capture.barcodes.firstOrNull;
-    final value = barcode?.rawValue;
-    if (value != null && value.isNotEmpty) {
+    final rawValue = barcode?.rawValue;
+    final scannedCode = BarcodeUtils.normalizeBarcode(rawValue);
+    
+    if (scannedCode.isNotEmpty) {
       _hasScanned = true;
-      Navigator.of(context).pop(value);
+      Navigator.of(context).pop(scannedCode);
     }
   }
 
