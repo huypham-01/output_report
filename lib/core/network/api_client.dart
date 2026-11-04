@@ -50,6 +50,9 @@ class ApiClient {
     if (response.data is Map<String, dynamic>) {
       return response.data as Map<String, dynamic>;
     }
+    if (response.data is List) {
+      return {'data': response.data, 'success': true};
+    }
     throw ServerException('Định dạng phản hồi không hợp lệ');
   }
 

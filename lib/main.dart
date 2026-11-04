@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:dio/io.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:output_report/presentation/home/screens/home_screen.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +40,18 @@ import 'presentation/breakdown_report/providers/breakdown_report_provider.dart';
 import 'presentation/report_history/providers/report_history_provider.dart';
 import 'presentation/report_history/screens/report_history_screen.dart';
 import 'presentation/completed_production/screens/completed_production_screen.dart';
+import 'data/datasources/breakdown_list_remote_datasource.dart';
+import 'data/repositories/breakdown_list_repository_impl.dart';
+import 'domain/usecases/get_all_breakdown_reports_usecase.dart';
+import 'domain/usecases/get_on_wait_breakdown_reports_usecase.dart';
+import 'presentation/breakdown_report/providers/breakdown_list_provider.dart';
+import 'presentation/breakdown_report/screens/breakdown_list_screen.dart';
+import 'data/datasources/quality_alert_remote_datasource.dart';
+import 'data/repositories/quality_alert_repository_impl.dart';
+import 'domain/usecases/get_quality_alerts_usecase.dart';
+import 'domain/usecases/submit_quality_alert_usecase.dart';
+import 'presentation/quality_alert/providers/quality_alert_provider.dart';
+import 'presentation/quality_alert/screens/quality_alert_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,14 +77,14 @@ void main() async {
   // );
 
   // Allow connecting to development server with self-signed/invalid certs in debug builds only
-  void _setupDioAcceptBadCerts(Dio dio) {
+  void setupDioAcceptBadCerts(Dio dio) {
     try {
       (dio.httpClientAdapter as DefaultHttpClientAdapter).onHttpClientCreate =
           (HttpClient client) {
             client.badCertificateCallback =
                 (X509Certificate cert, String host, int port) {
                   // Chỉ bỏ qua kiểm tra SSL cho đúng server nội bộ
-                  return host == '192.168.110.7';
+                  return host == '192.168.110.7' || host == '192.168.110.2';
                 };
             return client;
           };
@@ -82,7 +93,7 @@ void main() async {
     }
   }
 
-  _setupDioAcceptBadCerts(dio);
+  setupDioAcceptBadCerts(dio);
 
   // Setup Core
   final apiClient = ApiClient(dio);
@@ -120,6 +131,18 @@ void main() async {
   final incidentRepository = IncidentRepositoryImpl(incidentDatasource);
   final reportIncidentUseCase = ReportIncidentUseCase(incidentRepository);
 
+  // Setup Breakdown List Dependencies
+  final breakdownListDatasource = BreakdownListRemoteDatasourceImpl(apiClient);
+  final breakdownListRepository = BreakdownListRepositoryImpl(breakdownListDatasource);
+  final getAllBreakdownReportsUseCase = GetAllBreakdownReportsUseCase(breakdownListRepository);
+  final getOnWaitBreakdownReportsUseCase = GetOnWaitBreakdownReportsUseCase(breakdownListRepository);
+
+  // Setup Quality Alert Dependencies
+  final qualityAlertDatasource = QualityAlertRemoteDatasourceImpl(apiClient);
+  final qualityAlertRepository = QualityAlertRepositoryImpl(qualityAlertDatasource);
+  final getQualityAlertsUseCase = GetQualityAlertsUseCase(qualityAlertRepository);
+  final submitQualityAlertUseCase = SubmitQualityAlertUseCase(qualityAlertRepository);
+
   runApp(
     MultiProvider(
       providers: [
@@ -143,6 +166,18 @@ void main() async {
           create: (_) => BreakdownReportProvider(
             getEquipmentInfoUseCase: getEquipmentInfoUseCase,
             reportIncidentUseCase: reportIncidentUseCase,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BreakdownListProvider(
+            getAllBreakdownReportsUseCase,
+            getOnWaitBreakdownReportsUseCase,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => QualityAlertProvider(
+            getQualityAlertsUseCase,
+            submitQualityAlertUseCase,
           ),
         ),
       ],
@@ -173,6 +208,14 @@ final _router = GoRouter(
       path: '/brreakdown-report',
       builder: (context, state) =>
           BreakdownReportScreen(initialMachineId: state.extra as String?),
+    ),
+    GoRoute(
+      path: '/report-breakdown',
+      builder: (context, state) => const BreakdownListScreen(),
+    ),
+    GoRoute(
+      path: '/quality-alert',
+      builder: (context, state) => const QualityAlertScreen(),
     ),
   ],
 );
